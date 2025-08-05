@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Australian Superannuation Fund Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals (Slate, Zinc, Stone) -->
+    <!-- Application Structure Plan: A dashboard-style, single-page application with a sticky top navigation for seamless movement between thematic sections. This non-linear structure is chosen for user autonomy, allowing them to explore and compare data points (performance, fees, value) in the order that best suits their decision-making process. The key interactions—toggling chart data, clicking for detailed drill-downs, and using a projection slider—are designed to transform passive data consumption into an active, exploratory experience, making complex financial information more accessible and understandable. -->
+    <!-- Visualization & Content Choices:
+        1. Performance: Report data on 3/5/10-yr returns -> Goal: Compare fund growth -> Viz: Interactive Bar Chart (Chart.js) -> Interaction: Toggle buttons for timeframes -> Justification: Bar charts excel at direct comparison; toggling prevents information overload.
+        2. Fees: Report data on fee components -> Goal: Compare fund costs -> Viz: Bar Chart + HTML Cards -> Interaction: Click bar to show detailed fee breakdown card -> Justification: Visually highlights cost differences; click-to-reveal keeps the initial view clean.
+        3. Net Returns: Report data on gross returns and fees -> Goal: Identify best value (high return/low fee) -> Viz: Scatter Plot (Chart.js) -> Interaction: Hover/click for details -> Justification: A scatter plot is the ideal visualization to show the relationship between two distinct variables (cost vs. return).
+        4. Growth Scenarios: Report data on projected balances -> Goal: Demonstrate long-term impact -> Viz: Interactive Line Chart (Chart.js) -> Interaction: Slider to control time projection -> Justification: Line charts are perfect for showing trends; the slider makes the concept of compounding tangible and engaging.
+        5. Recommendations: Report text on fund suggestions -> Goal: Provide clear, actionable advice -> Viz: Styled HTML Cards (Tailwind) -> Interaction: None -> Justification: Clean, readable cards are best for presenting qualitative, summary information.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            min-height: 300px; /* Ensure a minimum height */
+            max-height: 50vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 450px;
+            }
+        }
+        .chart-container canvas {
+            display: block; /* Ensure canvas is a block element */
+            width: 100% !important; /* Override Chart.js inline styles */
+            height: 100% !important; /* Override Chart.js inline styles */
+        }
+        .section-title {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: #1e293b; /* slate-800 */
+            margin-bottom: 0.5rem;
+        }
+        .section-subtitle {
+            font-size: 1.125rem;
+            color: #475569; /* slate-600 */
+            max-width: 48rem;
+            margin-left: auto;
+            margin-right: auto;
+            margin-bottom: 2.5rem;
+        }
+        .nav-link {
+            transition: color 0.3s, border-bottom-color 0.3s;
+        }
+        .nav-link.active {
+            color: #0ea5e9; /* sky-500 */
+            border-bottom-color: #0ea5e9;
+        }
+        .toggle-btn {
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .toggle-btn.active {
+            background-color: #0ea5e9; /* sky-500 */
+            color: white;
+        }
+    </style>
+</head>
+<body class="text-slate-700">
+
+    <header class="bg-white/80 backdrop-blur-lg sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-4">
+            <div class="flex items-center justify-between h-16">
+                <h1 class="text-xl font-bold text-slate-800">Super Fund Analyzer</h1>
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="#performance" class="nav-link text-slate-600 hover:text-sky-500 border-b-2 border-transparent pb-1">Performance</a>
+                    <a href="#fees" class="nav-link text-slate-600 hover:text-sky-500 border-b-2 border-transparent pb-1">Fees</a>
+                    <a href="#value" class="nav-link text-slate-600 hover:text-sky-500 border-b-2 border-transparent pb-1">True Value</a>
+                    <a href="#growth" class="nav-link text-slate-600 hover:text-sky-500 border-b-2 border-transparent pb-1">Growth</a>
+                    <a href="#recommendations" class="nav-link text-slate-600 hover:text-sky-500 border-b-2 border-transparent pb-1">Recommendations</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <section id="hero" class="text-center py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-4">
+                <h2 class="text-4xl md:text-5xl font-extrabold text-slate-800 mb-4">Make an Informed Super Decision</h2>
+                <p class="text-lg md:text-xl text-slate-600 max-w-3xl mx-auto">
+                    This interactive tool translates a detailed superannuation report into an explorable experience. Compare top funds on performance, fees, and long-term value to find the right fit for your retirement goals.
+                </p>
+            </div>
+        </section>
+
+        <section id="performance" class="py-16 md:py-24 text-center">
+            <div class="container mx-auto px-4">
+                <h3 class="section-title">Top 10 Fund Performance</h3>
+                <p class="section-subtitle">This section provides a visual comparison of the top-performing Australian super funds based on their annualized returns. Use the buttons below to toggle between different long-term horizons to see how funds have performed over time. Consistent long-term growth is a key indicator of a fund's investment strategy and management.</p>
+                <div class="flex justify-center space-x-2 mb-8">
+                    <button id="btn-3yr" class="toggle-btn px-4 py-2 rounded-md font-medium bg-white border border-slate-200 text-slate-600">3-Year Returns</button>
+                    <button id="btn-5yr" class="toggle-btn px-4 py-2 rounded-md font-medium bg-white border border-slate-200 text-slate-600">5-Year Returns</button>
+                    <button id="btn-10yr" class="toggle-btn px-4 py-2 rounded-md font-medium bg-white border border-slate-200 text-slate-600">10-Year Returns</button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="fees" class="py-16 md:py-24 bg-white text-center">
+            <div class="container mx-auto px-4">
+                <h3 class="section-title">Fee Structure Comparison</h3>
+                <p class="section-subtitle">Fees can significantly erode your investment returns over time. This chart compares the estimated total annual fees for each of the top-performing funds, based on a $270,000 balance. Click on a fund's bar to see a detailed breakdown of its fee structure. Lower fees mean more of your money stays invested and working for you.</p>
+                <div class="chart-container">
+                    <canvas id="feesChart"></canvas>
+                </div>
+                <div id="fee-details-container" class="mt-8 max-w-2xl mx-auto text-left"></div>
+            </div>
+        </section>
+
+        <section id="value" class="py-16 md:py-24 text-center">
+            <div class="container mx-auto px-4">
+                <h3 class="section-title">Finding the True Value</h3>
+                <p class="section-subtitle">High returns are great, but not if they're eaten up by high fees. This "True Value" chart plots 10-year gross returns against annual fees to help you identify funds that offer the best value proposition. The ideal fund is located in the top-left quadrant: high returns with low fees. This view helps to separate headline performance from true, long-term member benefit.</p>
+                <div class="chart-container">
+                    <canvas id="valueChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="growth" class="py-16 md:py-24 bg-white text-center">
+            <div class="container mx-auto px-4">
+                <h3 class="section-title">10-Year Growth Projections</h3>
+                <p class="section-subtitle">This section demonstrates the powerful impact of compounding returns and fees over the long term. It projects the growth of an initial $100,000 investment in the top 5 funds (by 10-year net return). Use the slider to see how small differences in net returns can lead to substantial disparities in your final balance over a decade.</p>
+                <div class="chart-container">
+                    <canvas id="growthChart"></canvas>
+                </div>
+                 <div class="max-w-2xl mx-auto mt-8">
+                    <label for="year-slider" class="block mb-2 font-medium text-slate-600">Projection Year: <span id="year-label" class="font-bold text-sky-600">10</span></label>
+                    <input id="year-slider" type="range" min="1" max="10" value="10" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div id="growth-summary" class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto"></div>
+            </div>
+        </section>
+
+        <section id="recommendations" class="py-16 md:py-24">
+            <div class="container mx-auto px-4 text-center">
+                <h3 class="section-title">Final Recommendations</h3>
+                <p class="section-subtitle">This analysis synthesizes performance and fee data into actionable recommendations tailored to different retirement horizons. The "best" fund depends on your personal circumstances, particularly how long you have until retirement. Those with longer horizons can typically afford more growth-oriented strategies, while those nearing retirement may prioritize capital preservation.</p>
+                <div class="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto text-left">
+                    <div class="bg-white p-8 rounded-lg shadow-md border border-slate-200">
+                        <h4 class="text-2xl font-bold text-slate-800 mb-4">For Those with 20+ Years to Retirement</h4>
+                        <p class="text-slate-600 mb-6">The primary goal is maximizing long-term growth. This means prioritizing funds with a proven track record of high long-term net returns and competitive fees to leverage the power of compounding.</p>
+                        <ul class="space-y-4">
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">1. UniSuper</p>
+                                <p class="text-sm text-slate-500">Consistently strong 10-year net returns and a very competitive fee structure.</p>
+                            </li>
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">2. Australian Retirement Trust</p>
+                                <p class="text-sm text-slate-500">Strong performance and competitive fees, benefiting from significant scale and diversified assets.</p>
+                            </li>
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">3. AustralianSuper</p>
+                                <p class="text-sm text-slate-500">A top long-term performer with low fees, leveraging its large scale for strong member benefit.</p>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-8 rounded-lg shadow-md border border-slate-200">
+                        <h4 class="text-2xl font-bold text-slate-800 mb-4">For Those with 5-10 Years to Retirement</h4>
+                        <p class="text-slate-600 mb-6">The focus shifts to a balance of capital preservation and continued growth. Consistent medium-term performance and moderate risk profiles are key considerations.</p>
+                        <ul class="space-y-4">
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">1. HESTA</p>
+                                <p class="text-sm text-slate-500">Shows strong and consistent 3- and 5-year net performance with a well-balanced default option.</p>
+                            </li>
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">2. CareSuper</p>
+                                <p class="text-sm text-slate-500">Offers competitive fees and solid medium-term net returns with a focus on member services.</p>
+                            </li>
+                            <li class="p-4 bg-slate-50 rounded-md">
+                                <p class="font-semibold text-sky-600">3. Cbus Super</p>
+                                <p class="text-sm text-slate-500">Provides competitive fees and consistent returns from a diversified portfolio.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-slate-800 text-slate-300 py-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="font-semibold mb-2">Important Considerations</p>
+            <p class="text-sm max-w-3xl mx-auto text-slate-400">
+                This tool is for general informational purposes only and is based on data up to June 2025. Past performance is not a reliable indicator of future returns. Fees and market conditions can change. Before making any investment decisions, it is crucial to read the fund's Product Disclosure Statement (PDS) and seek professional financial advice tailored to your personal circumstances, risk tolerance, and financial goals.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const fundData = [
+                { name: 'Aust Retirement Trust', returns: { 3: 9.78, 5: 9.95, 10: 8.2 }, fees: { admin: 332.40, inv: 0.59, trans: 0.05, total: 2060.40 } },
+                { name: 'Hostplus', returns: { 3: 9.5, 5: 10.27, 10: 8.3 }, fees: { admin: 78.00, inv: 1.02, trans: 0.08, total: 3048.00 } },
+                { name: 'UniSuper', returns: { 3: 9.97, 5: 8.43, 10: 7.9 }, fees: { admin: 96.00, inv: 0.43, trans: 0.19, total: 1770.00 } },
+                { name: 'HESTA', returns: { 3: 9.62, 5: 9.02, 10: 7.64 }, fees: { admin: 457.00, inv: 0.58, trans: 0.04, total: 2131.00 } },
+                { name: 'AustralianSuper', returns: { 3: 8.72, 5: 8.53, 10: 7.94 }, fees: { admin: 322.00, inv: 0.49, trans: 0.08, total: 1861.00 } },
+                { name: 'Legalsuper', returns: { 3: 9.38, 5: 8.69, 10: 7.3 }, fees: { admin: 783.00, inv: 0.61, trans: 0.16, total: 2862.00 } },
+                { name: 'Cbus Super', returns: { 3: 9.19, 5: 8.38, 10: 7.75 }, fees: { admin: 565.00, inv: 0.42, trans: 0.09, total: 1942.00 } },
+                { name: 'CareSuper', returns: { 3: 8.72, 5: 8.22, 10: 7.4 }, fees: { admin: 472.60, inv: 0.45, trans: 0.07, total: 1876.60 } },
+                { name: 'NGS Super', returns: { 3: 9.18, 5: 8.05, 10: 7.15 }, fees: { admin: 335.00, inv: 0.75, trans: 0.05, total: 2495.00 } },
+                { name: 'Colonial First State', returns: { 3: 13.07, 5: 10.9, 10: 6.52 }, fees: { admin: 540.00, inv: 1.16, trans: 0.06, total: 3834.00 } }
+            ];
+
+            fundData.forEach(fund => {
+                fund.fees.totalPercent = (fund.fees.total / 270000) * 100;
+                // These net returns are based on 5-year and 10-year gross returns minus the total annual fee percentage
+                fund.returns.net5 = fund.returns['5'] - fund.fees.totalPercent;
+                fund.returns.net10 = fund.returns['10'] - fund.fees.totalPercent;
+            });
+
+            const colors = ['#0ea5e9', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#ef4444', '#f97316', '#f59e0b'];
+
+            let performanceChart, feesChart, valueChart, growthChart;
+
+            const createPerformanceChart = (period) => {
+                const ctx = document.getElementById('performanceChart').getContext('2d');
+                if (performanceChart) performanceChart.destroy();
+
+                const sortedData = [...fundData].sort((a, b) => b.returns[period] - a.returns[period]);
+
+                performanceChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedData.map(f => f.name),
+                        datasets: [{
+                            label: `${period}-Year Annualized Return (%)`,
+                            data: sortedData.map(f => f.returns[period]),
+                            backgroundColor: colors,
+                            borderColor: colors.map(c => c + 'B3'),
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `${context.raw.toFixed(2)}%`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Annualized Return (%)' }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const createFeesChart = () => {
+                const ctx = document.getElementById('feesChart').getContext('2d');
+                const sortedData = [...fundData].sort((a, b) => a.fees.total - b.fees.total);
+
+                feesChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedData.map(f => f.name),
+                        datasets: [{
+                            label: 'Total Annual Fee on $270k',
+                            data: sortedData.map(f => f.fees.total),
+                            backgroundColor: colors.slice().reverse(),
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `Est. Fee: $${context.raw.toFixed(2)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Estimated Annual Fee ($)' }
+                            }
+                        },
+                        onClick: (event, elements) => {
+                            if (elements.length > 0) {
+                                const chartElement = elements[0];
+                                const label = feesChart.data.labels[chartElement.index];
+                                const fund = fundData.find(f => f.name === label);
+                                showFeeDetails(fund);
+                            }
+                        }
+                    }
+                });
+            };
+
+            const showFeeDetails = (fund) => {
+                const container = document.getElementById('fee-details-container');
+                container.innerHTML = `
+                    <div class="bg-slate-100 p-6 rounded-lg border border-slate-200 animate-fade-in">
+                        <h5 class="text-xl font-bold text-slate-800 mb-3">${fund.name} - Fee Breakdown</h5>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <div><span class="font-semibold">Admin Fees:</span> $${fund.fees.admin.toFixed(2)} (fixed + % component)</div>
+                            <div><span class="font-semibold">Investment Fee:</span> ${fund.fees.inv.toFixed(2)}%</div>
+                            <div><span class="font-semibold">Transaction Costs:</span> ${fund.fees.trans.toFixed(2)}%</div>
+                            <div class="sm:col-span-2 mt-2 pt-2 border-t border-slate-300">
+                                <span class="font-bold text-base">Total Estimated Annual Fee on $270k:</span>
+                                <span class="font-bold text-base text-sky-600">$${fund.fees.total.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            };
+
+            const createValueChart = () => {
+                const ctx = document.getElementById('valueChart').getContext('2d');
+                valueChart = new Chart(ctx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Fund Value Proposition',
+                            data: fundData.map(f => ({ x: f.fees.totalPercent, y: f.returns['10'] })),
+                            backgroundColor: colors,
+                            pointRadius: 8,
+                            pointHoverRadius: 12
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => {
+                                        const fund = fundData[context.dataIndex];
+                                        return [
+                                            `${fund.name}`,
+                                            `10-Yr Return: ${context.parsed.y.toFixed(2)}%`,
+                                            `Annual Fee: ${context.parsed.x.toFixed(2)}%`
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Estimated Annual Fee (%)' }
+                            },
+                            y: {
+                                title: { display: true, text: '10-Year Gross Return (% p.a.)' }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const createGrowthChart = (projectionYear) => {
+                const ctx = document.getElementById('growthChart').getContext('2d');
+                if (growthChart) growthChart.destroy();
+
+                const top5Funds = [...fundData].sort((a, b) => b.returns.net10 - a.returns.net10).slice(0, 5);
+
+                const datasets = top5Funds.map((fund, index) => {
+                    const growthData = [];
+                    let balance = 100000;
+                    for (let year = 1; year <= 10; year++) {
+                        balance *= (1 + fund.returns.net10 / 100);
+                        growthData.push({x: year, y: balance});
+                    }
+                    return {
+                        label: fund.name,
+                        data: growthData.slice(0, projectionYear),
+                        borderColor: colors[index],
+                        backgroundColor: colors[index] + '1A',
+                        tension: 0.1,
+                        fill: false,
+                    };
+                });
+
+                growthChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                callbacks: {
+                                    label: (context) => `${context.dataset.label}: $${context.parsed.y.toLocaleString('en-AU', { maximumFractionDigits: 0 })}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                type: 'linear',
+                                title: { display: true, text: 'Years' },
+                                min: 1,
+                                max: 10,
+                                ticks: { stepSize: 1 }
+                            },
+                            y: {
+                                title: { display: true, text: 'Projected Balance ($)' },
+                                ticks: {
+                                    callback: (value) => `$${(value/1000).toLocaleString()}k`
+                                }
+                            }
+                        }
+                    }
+                });
+                updateGrowthSummary(projectionYear, top5Funds);
+            };
+
+            const updateGrowthSummary = (year, funds) => {
+                const container = document.getElementById('growth-summary');
+                const fund = funds[0]; // Show summary for top fund
+                 let balance = 100000;
+                 let totalFees = 0;
+                 let startBalance = 100000;
+                 for (let i = 1; i <= year; i++) {
+                    let feeForYear = startBalance * (fund.fees.totalPercent / 100);
+                    totalFees += feeForYear;
+                    balance *= (1 + fund.returns.net10 / 100);
+                    startBalance = balance;
+                 }
+                 const netGrowth = balance - 100000;
+
+                 container.innerHTML = `
+                    <div class="bg-slate-100 p-4 rounded-lg text-center">
+                        <p class="text-sm text-slate-500">Initial Investment</p>
+                        <p class="text-xl font-bold text-slate-800">$100,000</p>
+                    </div>
+                    <div class="bg-slate-100 p-4 rounded-lg text-center">
+                        <p class="text-sm text-slate-500">Total Fees Paid (${year} yrs)</p>
+                        <p class="text-xl font-bold text-slate-800">$${totalFees.toLocaleString('en-AU', { maximumFractionDigits: 0 })}</p>
+                    </div>
+                    <div class="bg-slate-100 p-4 rounded-lg text-center">
+                        <p class="text-sm text-slate-500">Net Growth (${year} yrs)</p>
+                        <p class="text-xl font-bold text-green-600">$${netGrowth.toLocaleString('en-AU', { maximumFractionDigits: 0 })}</p>
+                    </div>
+                    <div class="bg-slate-100 p-4 rounded-lg text-center">
+                        <p class="text-sm text-slate-500">Final Balance (${year} yrs)</p>
+                        <p class="text-xl font-bold text-sky-600">$${balance.toLocaleString('en-AU', { maximumFractionDigits: 0 })}</p>
+                    </div>
+                 `;
+            };
+
+            const performanceBtns = document.querySelectorAll('.toggle-btn');
+            performanceBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    performanceBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    // Correctly extract the numeric period from the button ID
+                    const period = btn.id.split('-')[1].replace('yr', '');
+                    createPerformanceChart(period);
+                });
+            });
+
+            // Trigger the 10-year button click on initial load to display the chart
+            document.getElementById('btn-10yr').click();
+            createFeesChart();
+            createValueChart();
+
+            const yearSlider = document.getElementById('year-slider');
+            const yearLabel = document.getElementById('year-label');
+            yearSlider.addEventListener('input', (e) => {
+                const year = parseInt(e.target.value);
+                yearLabel.textContent = year;
+                createGrowthChart(year);
+            });
+            createGrowthChart(10);
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('main section');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        navLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, { rootMargin: "-50% 0px -50% 0px" });
+
+            sections.forEach(section => {
+                if (section.id) {
+                    observer.observe(section);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
